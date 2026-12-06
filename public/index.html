@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#050b2c">
+<title>Questions pour un champion</title>
+<style>
+:root{color-scheme:dark;--g:#e0bd4f;--ok:#27c46b;--ko:#e5484d;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:#040922;color:#fff;font-family:"Trebuchet MS",system-ui,sans-serif;min-height:100vh;overflow-x:hidden}
+#bg{position:fixed;inset:-20px;z-index:0;filter:blur(7px);background:radial-gradient(ellipse at 20% 20%,#6a2cc9aa,transparent 50%),radial-gradient(ellipse at 80% 60%,#0aa3c7aa,transparent 55%),radial-gradient(ellipse at 50% 100%,#1f4de0aa,transparent 60%),#050b2c}
+#bg:after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,#27d3ff33 0 16px,transparent 16px 46px);animation:mv 6s linear infinite}
+@keyframes mv{to{background-position:0 92px}}
+#app{position:relative;z-index:1;max-width:520px;margin:0 auto;padding:12px}
+.logo{text-align:center;font-weight:900;font-size:30px;color:var(--g);text-shadow:0 2px 0 #7a5a00,0 0 18px #e0bd4f88;letter-spacing:1px;margin:6px 0 2px}
+.logo small{display:block;font-size:11px;color:#cfe9ff;letter-spacing:3px;text-shadow:none}
+.pan{background:linear-gradient(#0b1538ee,#050a1ceb);border:3px solid var(--g);border-radius:10px;box-shadow:0 0 18px #e0bd4f55;padding:12px;margin:10px 0}
+.qb{display:flex;align-items:center;margin:12px 0 0}
+.badge{flex:none;width:58px;height:58px;border-radius:50%;border:3px solid #e8e6ff;background:radial-gradient(#25299e,#0a0c3d);color:var(--g);font-weight:900;font-size:22px;display:flex;align-items:center;justify-content:center;z-index:2;margin-right:-14px;box-shadow:0 0 14px #6d7cff}
+.badge small{font-size:12px}
+.qt{flex:1;border:3px solid var(--g);border-radius:10px;background:#0a1230f0;padding:10px 10px 10px 22px;font-weight:700;font-size:16px;line-height:1.3}
+button,input{font:inherit;color:#fff}
+.o{display:block;width:100%;text-align:left;background:#0e1a4a;border:2px solid #3b4a9a;border-radius:8px;padding:11px;margin:7px 0;font-weight:700;cursor:pointer}
+.o.sel{border-color:var(--g);background:#2a2a12}.o.ok{background:var(--ok);border-color:#fff}.o.ko{background:var(--ko)}
+.btn{width:100%;border:0;border-radius:10px;padding:13px;margin:6px 0;font-weight:900;color:#241800;background:linear-gradient(#ffd96b,#e0a82c);cursor:pointer}
+.btn.s{background:#1a2760;color:#fff;border:2px solid var(--g)}
+input{width:100%;padding:12px;border-radius:8px;border:2px solid var(--g);background:#050a22;margin:6px 0}
+.sb{display:flex;gap:6px;overflow-x:auto}.sb div{flex:1;min-width:74px;text-align:center;background:#070d2acc;border:2px solid #3b4a9a;border-radius:8px;padding:5px 4px;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sb .me{border-color:var(--g)}.sb b{display:block;font-size:22px;color:var(--g)}.sb i{font-style:normal;color:var(--ok)}.sb .off{opacity:.45}
+.bar{height:9px;background:#0007;border-radius:5px;overflow:hidden;margin-top:8px}.bar i{display:block;height:100%;background:linear-gradient(90deg,#ffd96b,#ff7a1a);width:100%}
+.hex{display:flex;gap:8px;justify-content:center;margin:6px 0}
+.hex span{width:52px;height:58px;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);background:#26307a;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:24px;color:#8f9bdc}
+.hex .on{background:linear-gradient(#ffd96b,#e0771c);color:#241800;transform:scale(1.12)}
+.cl{padding:7px 0;border-bottom:1px solid #2c3a85}
+.big{text-align:center;font-size:44px;font-weight:900;color:var(--g)}
+.c{text-align:center}.m{opacity:.8;font-size:13px}
+#st{position:fixed;bottom:6px;right:8px;z-index:3;font-size:11px;opacity:.7}
+</style></head><body><div id="bg"></div><div id="app"></div><div id="st"></div>
+<script>
+const R3=["9 points gagnants","4 à la suite","100 % Logique"];
+const $=s=>document.querySelector(s),app=$("#app");
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const rid=()=>Array.from(crypto.getRandomValues(new Uint8Array(10)),b=>(b%36).toString(36)).join("");
+let me=localStorage.qid||(localStorage.qid=rid()),name=localStorage.qn||"",ws=null,S=null,recv=0,key="",auto=false,tries=0;
+function send(o){if(ws&&ws.readyState==1){ws.send(JSON.stringify(o));return true}$("#er")&&($("#er").textContent="Connexion au serveur…");return false}
+function conn(){ws=new WebSocket((location.protocol=="https:"?"wss://":"ws://")+location.host);
+ws.onopen=()=>{tries=0;$("#st").textContent="● en ligne";ws.send(JSON.stringify({t:"hello",id:me}));if(sessionStorage.qc)send({t:"rejoin",code:sessionStorage.qc})};
+ws.onmessage=e=>{const m=JSON.parse(e.data);
+if(m.t=="state"){S=m;recv=Date.now();sessionStorage.qc=m.code;if(auto&&m.ph=="lobby"){auto=false;send({t:"start"})}render()}
+else if(m.t=="err"){const x=$("#er");if(x)x.textContent=m.m}
+else if(m.t=="gone"){sessionStorage.removeItem("qc");S=null;home()}};
+ws.onclose=()=>{$("#st").textContent="○ reconnexion…";setTimeout(conn,Math.min(5000,500*++tries))}}
+function home(){key="";app.innerHTML=`<div class="logo">100% LOGIQUE<small>QUESTIONS POUR UN CHAMPION</small></div><div class="pan"><input id="nm" maxlength="14" placeholder="Ton prénom" value="${esc(name)}"><button class="btn" id="so">Jouer seul</button><button class="btn s" id="cr">Créer une salle (multijoueur)</button><input id="cd" maxlength="4" placeholder="Code de la salle" style="text-transform:uppercase"><button class="btn s" id="jn">Rejoindre une salle</button><p class="m" id="er"></p><p class="m">Togo · Afrique · culture générale · logique et suites. Questions sans fin, tirées au hasard.</p></div>`;
+const nm=()=>{name=$("#nm").value.trim()||"Joueur";localStorage.qn=name};
+$("#so").onclick=()=>{nm();auto=true;send({t:"create",n:name})};
+$("#cr").onclick=()=>{nm();send({t:"create",n:name})};
+$("#jn").onclick=()=>{nm();const c=$("#cd").value.trim().toUpperCase();if(c.length!=4)return $("#er").textContent="Entre le code à 4 lettres.";send({t:"join",code:c,n:name})}}
+function render(){if(!S)return;const mine=S.me,host=S.host==me;
+if(!$("#sb")){app.innerHTML=`<div class="logo">100% LOGIQUE<small>${S.code.length?"SALLE "+S.code:""}</small></div><div class="sb" id="sb"></div><div id="mn"></div>`}
+$("#sb").innerHTML=[...S.players].sort((a,b)=>b.s-a.s).map(p=>`<div class="${p.id==me?"me":""} ${p.on?"":"off"}">${esc(p.n)}<b>${p.s}</b>${p.d?"<i>✔</i>":"&nbsp;"}</div>`).join("");
+const k=[S.ph,S.g,S.ci,mine.a,mine.ok,mine.w,S.players.length].join();if(k==key)return;key=k;
+let h="";
+if(S.ph=="lobby"){h=`<div class="pan c"><div class="m">Code de la salle</div><div class="big">${esc(S.code)}</div><p>${S.players.length} joueur(s) connecté(s)</p>${host?`<button class="btn" id="go">Lancer la partie</button>`:`<p class="m">En attente de l’hôte…</p>`}<button class="btn s" id="lv">Quitter</button></div>`}
+else if(S.ph=="end"){h=`<div class="pan c"><h2>🏆 Classement final</h2>${[...S.players].sort((a,b)=>b.s-a.s).map((p,i)=>`<p>${i+1}. ${esc(p.n)} — <b>${p.s}</b> pts</p>`).join("")}<button class="btn" id="lv">Menu</button></div>`}
+else{const q=S.q,rv=S.ph=="rev";
+h=`<div class="c m">Manche ${S.r+1} · ${R3[S.r]} · question ${S.n}/5</div><div class="qb"><div class="badge">1<small>%</small></div><div class="qt">${esc(q.t)}</div></div><div class="pan">`;
+if(q.ty=="q"){h+=q.o.map((o,i)=>{let c="o";if(rv){if(i==S.rev.i)c+=" ok";else if(i==mine.a)c+=" ko"}else if(i==mine.a)c+=" sel";return `<button class="${c}" data-i="${i}" ${mine.a!=null||rv?"disabled":""}>${esc(o)}</button>`}).join("");if(rv&&S.rev.e)h+=`<p class="m">${esc(S.rev.e)}</p>`;h+=`<p class="c m">${rv?(mine.ok?"✅ Bonne réponse":"❌ Raté"):mine.a!=null?"Réponse enregistrée…":"+"+q.pts+" pt"+(q.pts>1?"s":"")}</p>`}
+else{h+=`<div class="hex">${[4,3,2,1].map((p,i)=>`<span class="${i==S.ci?"on":""}">${p}</span>`).join("")}</div>${q.cl.map(x=>`<div class="cl">💡 ${esc(x)}</div>`).join("")}`;
+if(rv)h+=`<p class="c"><b>Réponse : ${esc(S.rev.a)}</b> ${mine.ok?"✅":""}</p>`;else if(mine.ok)h+=`<p class="c">✅ Trouvé ! (+${4-S.ci} pts) — attends les autres…</p>`;else h+=`<input id="ri" autocomplete="off" placeholder="Ta réponse"><button class="btn" id="rv">Valider</button>${mine.w?`<p class="c m">❌ Non… ${mine.w} essai(s) raté(s), continue !</p>`:""}`}
+h+=`<div class="big" id="tm"></div><div class="bar"><i id="br"></i></div></div>`;if(host)h+=`<button class="btn s" id="en">Terminer la partie</button>`}
+$("#mn").innerHTML=h;const g=id=>$("#"+id);
+g("go")&&(g("go").onclick=()=>send({t:"start"}));g("lv")&&(g("lv").onclick=()=>send({t:"leave"}));g("en")&&(g("en").onclick=()=>send({t:"end"}));
+document.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>send({t:"ans",v:+b.dataset.i}));
+if(g("rv")){const f=()=>{const v=g("ri").value.trim();if(v)send({t:"ans",v})};g("rv").onclick=f;g("ri").onkeydown=e=>e.key=="Enter"&&f();g("ri").focus()}}
+setInterval(()=>{if(!S||!$("#tm"))return;const l=Math.max(0,S.left-(Date.now()-recv));$("#tm").textContent=Math.ceil(l/1000);$("#br").style.width=Math.min(100,l/S.tot*100)+"%"},150);
+home();conn();
+</script></body></html>
+  
