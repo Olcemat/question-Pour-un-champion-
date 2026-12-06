@@ -1,0 +1,1 @@
+{"name":"qpuc-multijoueur","version":"1.0.0","description":"Jeu de quiz multijoueur inspiré de Questions pour un champion","main":"server.js","scripts":{"start":"node server.js"},"dependencies":{"ws":"^8.18.0"},"engines":{"node":">=18"}}
