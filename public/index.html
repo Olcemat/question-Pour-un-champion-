@@ -34,7 +34,21 @@ input{width:100%;padding:12px;border-radius:8px;border:2px solid var(--g);backgr
 .big{text-align:center;font-size:44px;font-weight:900;color:var(--g)}
 .c{text-align:center}.m{opacity:.8;font-size:13px}
 #st{position:fixed;bottom:6px;right:8px;z-index:3;font-size:11px;opacity:.7}
-</style></head><body><div id="bg"></div><div id="app"></div><div id="st"></div>
+
+.mic{display:flex;align-items:center;justify-content:center;width:112px;height:112px;margin:10px auto;border-radius:50%;border:4px solid #fff;font-size:52px;background:radial-gradient(#ff5a5a,#a80f1f);box-shadow:0 0 0 6px #ff5a5a55,0 0 28px #ff3b3b;cursor:pointer;animation:pl 1.2s infinite}
+.mic:disabled{filter:grayscale(1) brightness(.5);animation:none;box-shadow:none}
+@keyframes pl{50%{transform:scale(1.07)}}
+.floor{text-align:center;font-weight:900;font-size:18px;padding:8px;border-radius:10px;background:#7a1020;border:2px solid #ff6b6b;animation:pl .8s infinite}
+.floor.me{background:#0d6b3a;border-color:#6dffb0}
+.win{text-align:center;padding:14px;border-radius:12px;font-size:21px;font-weight:900;color:#241800;background:linear-gradient(#ffe58a,#e0a82c);box-shadow:0 0 30px #ffd96b;animation:pop .5s}
+.win.none{background:#1a2760;color:#fff;box-shadow:none}
+@keyframes pop{0%{transform:scale(.3)}70%{transform:scale(1.1)}}
+.cf{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:5}
+.cf span{position:absolute;top:-40px;font-size:26px;animation:fall 3.2s linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+.flash{animation:fl .5s}@keyframes fl{0%{background:#e0bd4f55}}
+#snd{position:fixed;bottom:6px;left:8px;z-index:3;background:#0008;border:0;border-radius:8px;padding:4px 8px;font-size:15px}
+</style></head><body><div id="bg"></div><div id="app"></div><div id="st"></div><button id="snd">🔊</button>
 <script>
 const R3=["9 points gagnants","4 à la suite","100 % Logique"];
 const $=s=>document.querySelector(s),app=$("#app");
@@ -54,24 +68,46 @@ const nm=()=>{name=$("#nm").value.trim()||"Joueur";localStorage.qn=name};
 $("#so").onclick=()=>{nm();auto=true;send({t:"create",n:name})};
 $("#cr").onclick=()=>{nm();send({t:"create",n:name})};
 $("#jn").onclick=()=>{nm();const c=$("#cd").value.trim().toUpperCase();if(c.length!=4)return $("#er").textContent="Entre le code à 4 lettres.";send({t:"join",code:c,n:name})}}
+let AC=null,mute=false,lastS=null,lastTick=-1;
+function tone(f,d,ty="sine",v=.15,at=0){if(mute||!AC)return;const o=AC.createOscillator(),g=AC.createGain();o.type=ty;o.frequency.value=f;o.connect(g);g.connect(AC.destination);const t=AC.currentTime+at;g.gain.setValueAtTime(v,t);g.gain.exponentialRampToValueAtTime(.001,t+d);o.start(t);o.stop(t+d)}
+const snd={buzz:()=>{tone(880,.12,"square");tone(1320,.18,"square",.15,.1)},ding:()=>{tone(660,.15);tone(990,.25,"sine",.15,.12)},ko:()=>{tone(200,.5,"sawtooth",.18);tone(150,.5,"sawtooth",.15,.2)},tick:()=>tone(1000,.05,"square",.08),
+win:()=>[523,659,784,1046,784,1046,1318].forEach((f,i)=>tone(f,.28,"triangle",.2,i*.13)),mid:()=>{tone(523,.2,"triangle");tone(784,.35,"triangle",.18,.18)}};
+document.addEventListener("click",()=>{if(!AC)try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}if(AC&&AC.state=="suspended")AC.resume()},{once:false});
+$("#snd").onclick=e=>{mute=!mute;e.target.textContent=mute?"🔇":"🔊"};
+function confetti(){const c=document.createElement("div");c.className="cf";c.innerHTML=Array.from({length:36},()=>`<span style="left:${Math.random()*100}%;animation-delay:${Math.random()*1.2}s">${"🎉🏆⭐🎊✨".match(/./gu)[Math.floor(Math.random()*5)]}</span>`).join("");document.body.appendChild(c);setTimeout(()=>c.remove(),5000)}
+function sfx(S0,S1){if(!S0||S0.code!=S1.code)return;
+if(S1.ph=="q"&&S0.g!=S1.g)snd.ding();
+if(S1.ph=="q"&&!S0.floor&&S1.floor)snd.buzz();
+if(S1.ph=="q"&&S0.floor&&!S1.floor&&S0.ph=="q"&&S0.g==S1.g)snd.ko();
+if(S1.ph=="q"&&S0.ph=="q"&&S0.ci<S1.ci&&S1.q.ty=="c")snd.ding();
+if(S1.ph=="rev"&&S0.ph=="q"){if(S1.win&&S1.win.id==me){snd.win();confetti()}else if(S1.win)snd.mid();else snd.ko()}
+if(S1.ph=="end"&&S0.ph!="end"){snd.win();confetti()}}
 function render(){if(!S)return;const mine=S.me,host=S.host==me;
 if(!$("#sb")){app.innerHTML=`<div class="logo">100% LOGIQUE<small>${S.code.length?"SALLE "+S.code:""}</small></div><div class="sb" id="sb"></div><div id="mn"></div>`}
-$("#sb").innerHTML=[...S.players].sort((a,b)=>b.s-a.s).map(p=>`<div class="${p.id==me?"me":""} ${p.on?"":"off"}">${esc(p.n)}<b>${p.s}</b>${p.d?"<i>✔</i>":"&nbsp;"}</div>`).join("");
-const k=[S.ph,S.g,S.ci,mine.a,mine.ok,mine.w,S.players.length].join();if(k==key)return;key=k;
-let h="";
+$("#sb").innerHTML=[...S.players].sort((a,b)=>b.s-a.s).map(p=>`<div class="${p.id==me?"me":""} ${p.on?"":"off"}">${S.floor==p.id?"🎤 ":""}${esc(p.n)}<b>${p.s}</b>${p.d?"<i style='color:#e5484d'>✖</i>":"&nbsp;"}</div>`).join("");
+const k=[S.ph,S.g,S.ci,mine.a,mine.ok,mine.w,mine.lock,S.floor,S.players.length].join();if(k==key)return;key=k;
+let h="";const fl=S.floor,fp=fl&&S.players.find(p=>p.id==fl),mineF=fl==me;
 if(S.ph=="lobby"){h=`<div class="pan c"><div class="m">Code de la salle</div><div class="big">${esc(S.code)}</div><p>${S.players.length} joueur(s) connecté(s)</p>${host?`<button class="btn" id="go">Lancer la partie</button>`:`<p class="m">En attente de l’hôte…</p>`}<button class="btn s" id="lv">Quitter</button></div>`}
-else if(S.ph=="end"){h=`<div class="pan c"><h2>🏆 Classement final</h2>${[...S.players].sort((a,b)=>b.s-a.s).map((p,i)=>`<p>${i+1}. ${esc(p.n)} — <b>${p.s}</b> pts</p>`).join("")}<button class="btn" id="lv">Menu</button></div>`}
-else{const q=S.q,rv=S.ph=="rev";
+else if(S.ph=="end"){const a=[...S.players].sort((x,y)=>y.s-x.s);h=`<div class="pan c"><div class="win">${S.top?(S.top.tie?"🤝 Égalité en tête !":"🏆 "+esc(S.top.n)+" a gagné la partie !"):"Partie terminée"}</div>${a.map((p,i)=>`<p>${["🥇","🥈","🥉"][i]||i+1+"."} ${esc(p.n)} — <b>${p.s}</b> pts</p>`).join("")}<button class="btn" id="lv">Menu</button></div>`}
+else{const q=S.q,rv=S.ph=="rev",solo=S.players.filter(p=>p.on).length<2;
 h=`<div class="c m">Manche ${S.r+1} · ${R3[S.r]} · question ${S.n}/5</div><div class="qb"><div class="badge">1<small>%</small></div><div class="qt">${esc(q.t)}</div></div><div class="pan">`;
-if(q.ty=="q"){h+=q.o.map((o,i)=>{let c="o";if(rv){if(i==S.rev.i)c+=" ok";else if(i==mine.a)c+=" ko"}else if(i==mine.a)c+=" sel";return `<button class="${c}" data-i="${i}" ${mine.a!=null||rv?"disabled":""}>${esc(o)}</button>`}).join("");if(rv&&S.rev.e)h+=`<p class="m">${esc(S.rev.e)}</p>`;h+=`<p class="c m">${rv?(mine.ok?"✅ Bonne réponse":"❌ Raté"):mine.a!=null?"Réponse enregistrée…":"+"+q.pts+" pt"+(q.pts>1?"s":"")}</p>`}
-else{h+=`<div class="hex">${[4,3,2,1].map((p,i)=>`<span class="${i==S.ci?"on":""}">${p}</span>`).join("")}</div>${q.cl.map(x=>`<div class="cl">💡 ${esc(x)}</div>`).join("")}`;
-if(rv)h+=`<p class="c"><b>Réponse : ${esc(S.rev.a)}</b> ${mine.ok?"✅":""}</p>`;else if(mine.ok)h+=`<p class="c">✅ Trouvé ! (+${4-S.ci} pts) — attends les autres…</p>`;else h+=`<input id="ri" autocomplete="off" placeholder="Ta réponse"><button class="btn" id="rv">Valider</button>${mine.w?`<p class="c m">❌ Non… ${mine.w} essai(s) raté(s), continue !</p>`:""}`}
-h+=`<div class="big" id="tm"></div><div class="bar"><i id="br"></i></div></div>`;if(host)h+=`<button class="btn s" id="en">Terminer la partie</button>`}
+if(rv)h+=S.win?`<div class="win">🏆 ${esc(S.win.n)} a gagné la question ! +${S.win.pts} pt${S.win.pts>1?"s":""}</div>`:`<div class="win none">😮 Personne n’a trouvé</div>`;
+else if(fl)h+=`<div class="floor ${mineF?"me":""}">🎤 ${mineF?"C’est à toi de répondre !":esc(fp?fp.n:"")+" a la parole"} <span id="fl"></span></div>`;
+if(q.ty=="c"){h+=`<div class="hex">${[4,3,2,1].map((p,i)=>`<span class="${i==S.ci?"on":""}">${p}</span>`).join("")}</div>${q.cl.map(x=>`<div class="cl">💡 ${esc(x)}</div>`).join("")}`;
+if(rv)h+=`<p class="c"><b>Réponse : ${esc(S.rev.a)}</b></p>`;
+else if(mineF)h+=`<input id="ri" autocomplete="off" placeholder="Ta réponse"><button class="btn" id="rv">Valider</button>`}
+else{h+=q.o.map((o,i)=>{let c="o";if(rv){if(i==S.rev.i)c+=" ok";else if(i==mine.a)c+=" ko"}else if(i==mine.a)c+=" sel";return `<button class="${c}" data-i="${i}" ${mineF&&!rv?"":"disabled"}>${esc(o)}</button>`}).join("");if(rv&&S.rev.e)h+=`<p class="m">${esc(S.rev.e)}</p>`}
+if(!rv&&!mineF){const why=mine.lock?"✖ Tu as eu faux : attends la prochaine question":fl?"Un autre joueur a la parole…":"Appuie vite pour répondre !";h+=`<button class="mic" id="mic" ${mine.lock||fl?"disabled":""}>🎤</button><p class="c m">${why}</p>`}
+if(!rv)h+=`<div class="big" id="tm"></div><div class="bar"><i id="br"></i></div>`;
+h+=`</div>`;if(host)h+=`<button class="btn s" id="en">Terminer la partie</button>`}
+sfx(lastS,S);lastS=S;
 $("#mn").innerHTML=h;const g=id=>$("#"+id);
 g("go")&&(g("go").onclick=()=>send({t:"start"}));g("lv")&&(g("lv").onclick=()=>send({t:"leave"}));g("en")&&(g("en").onclick=()=>send({t:"end"}));
+g("mic")&&(g("mic").onclick=()=>send({t:"buzz"}));
 document.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>send({t:"ans",v:+b.dataset.i}));
 if(g("rv")){const f=()=>{const v=g("ri").value.trim();if(v)send({t:"ans",v})};g("rv").onclick=f;g("ri").onkeydown=e=>e.key=="Enter"&&f();g("ri").focus()}}
-setInterval(()=>{if(!S||!$("#tm"))return;const l=Math.max(0,S.left-(Date.now()-recv));$("#tm").textContent=Math.ceil(l/1000);$("#br").style.width=Math.min(100,l/S.tot*100)+"%"},150);
+setInterval(()=>{if(!S)return;const d=Date.now()-recv;
+if($("#tm")){const l=Math.max(0,S.left-d);const sec=Math.ceil(l/1000);$("#tm").textContent=sec;$("#br").style.width=Math.min(100,l/S.tot*100)+"%";if(sec<=3&&sec>0&&sec!=lastTick&&S.ph=="q"){lastTick=sec;snd.tick()}}
+if($("#fl")){$("#fl").textContent=Math.ceil(Math.max(0,S.fleft-d)/1000)+" s"}},150);
 home();conn();
 </script></body></html>
-  
