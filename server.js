@@ -28,6 +28,7 @@ wss.on("connection",ws=>{
     if(ws.room!=c)leave(ws,true);ws.room=c;if(!room.add(ws.pid,m.n||(room.p.get(ws.pid)||{}).n,ws)){ws.room=null;tx(ws,{t:"err",m:"Salle pleine (12 joueurs max)."})}break}
    case "start":r&&r.start(ws.pid);break;
    case "end":r&&r.finish(ws.pid);break;
+   case "buzz":r&&r.buzz(ws.pid);break;
    case "ans":r&&r.answer(ws.pid,m.v);break;
    case "leave":leave(ws,true);tx(ws,{t:"gone"});break}});
  ws.on("close",()=>leave(ws,false))});
